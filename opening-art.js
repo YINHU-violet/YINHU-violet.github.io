@@ -288,7 +288,7 @@ function caption(g,w,h,t,info){
  const a=out(pct(t,2.65,2.97));
  const turn=out(pct(t,5.55,6.02));
  const cy=h*.49;
- const progress=pct(t,7.33,7.86);
+ const progress=pct(t,7.47,7.86);
  const defocus=1+progress*.074;
  const k=Math.min(1+turn*.12,short?1.03:1.12);
  const family=book;
@@ -341,6 +341,54 @@ function caption(g,w,h,t,info){
  }
  g.restore();
 }
+// A set of geometric figures drawn for the violet title. The straight cuts
+// on 2, 3, 5 and 7 repeat the HongLi mark, with circular counters on 0 and %.
+// Each number has a 100-unit cap height. No font download changes its width.
+const figures=[
+ 'M46 0C73 0 92 21 92 50S73 100 46 100 0 79 0 50 19 0 46 0Z M46 16C29 16 17 30 17 50S29 84 46 84 75 70 75 50 63 16 46 16Z',
+ 'M17 19 43 2H57V98H40V23L17 38Z',
+ 'M7 17Q21 0 44 0C66 0 80 12 80 31C80 46 71 54 54 65L29 82H81V98H7V83L46 54C58 45 63 40 63 32C63 22.5 56 16 43 16Q23 16 7 38Z',
+ 'M8 2H78V16L51 41C69 42 82 52 82 69C82 89 66 100 43 100Q21 100 6 89V69Q23 84 43 84C56 84 65 78 65 69S57 55 43 55H29V43L56 18H8Z',
+ 'M54 2H72V62H87V77H72V98H55V77H1V64Z M55 25 24 62H55Z',
+ 'M11 2H78V18H27L26 40C33 36 40 34 49 34C70 34 84 46 84 66C84 87 68 100 44 100Q22 100 7 89V70Q23 84 43 84C58 84 67 77 67 66C67 55 59 49 45 49Q34 49 24 56H10Z',
+ 'M63 1 39 33C71 32 86 45 86 65C86 85 70 100 46 100C22 100 6 85 6 65C6 53 11 43 20 31L43 1Z M46 47C32 47 23 55 23 66S32 85 46 85 69 77 69 66 60 47 46 47Z',
+ 'M5 2H85V16L38 98H18L64 18H5Z',
+ 'M46 0C68 0 82 11 82 27Q82 41 68 48C79 52 87 60 87 72C87 89 71 100 46 100S5 89 5 72Q5 55 24 48Q10 41 10 27C10 11 24 0 46 0Z M46 14C34 14 27 20 27 28S34 41 46 41 65 36 65 28 58 14 46 14Z M46 55C31 55 22 61 22 70S31 86 46 86 70 80 70 70 61 55 46 55Z'
+].map(path);
+const perCent=path('M45 1H55L14 63H4Z M14 0A14 14 0 1 1 14 28A14 14 0 1 1 14 0Z M14 8A6 6 0 1 1 14 20A6 6 0 1 1 14 8Z M45 36A14 14 0 1 1 45 64A14 14 0 1 1 45 36Z M45 44A6 6 0 1 1 45 56A6 6 0 1 1 45 44Z');
+function countIn(g,w,h,t){
+ // This is intro choreography, not a network estimate. Use the same clock as
+ // the rulers and the title, including when playback resumes or the tab rotates.
+ const enter=out(pct(t,5.65,5.84)),leave=pct(t,7.47,7.86);
+ if(!enter||leave===1)return;
+ const p=pct(t,5.86,7.35);
+ const value=p===1?100:Math.floor(100*(p-.054*Math.sin(TAU*p)));
+ const size=Math.min(h*.137,w*.185);
+ const center=h*(.778-.047*pct(w/h,1.1,.47));
+ const before=value===100?155:value>=10?100:0;
+ const digits=String(value),scale=size/100;
+ g.save();
+ g.globalAlpha=enter*(1-leave);
+ g.translate(w/2,center+size*((1-enter)*.17-.10*leave));
+ g.scale(scale,scale);
+ g.translate(-.5*(163+before),-50);
+ g.fillStyle=PAPER;
+ // Right-align the rolling places so that narrow ones never shake the line.
+ g.translate(before,0);
+ for(let i=digits.length-1;i>=0;i--){
+   const n=Number(digits[i]);
+   g.save();
+   if(n===9){g.translate(92,100);g.rotate(Math.PI)}
+   if(n===1&&i===0)g.translate(value===100?31:value>=10?23:8,0);
+   g.fill(figures[n===9?6:n],'evenodd');
+   g.restore();
+   if(i>0)g.translate(-100,0);
+ }
+ g.translate(100*(digits.length-1)+104,1);
+ g.fillStyle='#dcd6ff';
+ g.fill(perCent,'evenodd');
+ g.restore();
+}
 function field(g,w,h,t,info){
  g.fillStyle=FIELD;g.fillRect(0,0,w,h);
  const u=Math.min(w,h)/770,alphaIn=pct(t,5.6,5.88),f=1-pct(t,7.36,7.88);
@@ -390,6 +438,7 @@ function field(g,w,h,t,info){
    }
  });
  caption(g,w,h,t,info);
+ countIn(g,w,h,t);
 }
 function surface(w,h){
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;

@@ -24,7 +24,7 @@
  }
  let warming=null;
  function dropWarm(){if(warming){media(warming);warming=null}}
- let paused=!!prefersStill(),inView=false,stillTimer=0,endTimer=0,token=0,advanceTimer=0,queued=false;
+ let paused=!!prefersStill(),waitingForTap=false,inView=false,stillTimer=0,endTimer=0,token=0,advanceTimer=0,queued=false;
  const stageLive=()=>!home.hidden&&inView&&!document.hidden&&!modalOpen()&&!paused;
  const layouts={
    fem:['Femtometer'],mist:['White Mist','District'],warning:['Warning','Ahead'],space:['For All','Mankind'],sun:['Eastern','Dawn']
@@ -113,7 +113,7 @@
    advanceTimer=setTimeout(()=>{if(id===token&&stageLive())select(active+1)},32000);
    v.play().catch(e=>{
      if(id!==token||!stageLive()||e.name==='AbortError')return;
-     if(e.name==='NotAllowedError'){paused=true;clearTimers();updatePreview()}else finishSlide(id);
+     if(e.name==='NotAllowedError'){waitingForTap=true;paused=true;clearTimers();updatePreview()}else finishSlide(id);
    });
  }
  function schedulePreview(immediate=false){
@@ -134,8 +134,18 @@
    if(!stageLive()){suspendPreview();return}
    schedulePreview();
  }
+ // Retry a blocked muted preview on a real tap. A manual pause, reduced motion
+ // and data-saving mode never opt in to the automatic retry.
+ function retryPreview(e){
+   if(!waitingForTap||!e.isTrusted||home.hidden||!inView||document.hidden||modalOpen()||prefersStill())return;
+   if(e.target.closest?.('#preview-toggle'))return;
+   waitingForTap=false;paused=false;updatePreview();schedulePreview(true);
+ }
+ for(const type of ['pointerup','touchend','click','keydown']){
+   document.addEventListener(type,retryPreview,{capture:true,passive:true});
+ }
  previewBtn.onclick=()=>{
-   paused=!paused;updatePreview();
+   waitingForTap=false;paused=!paused;updatePreview();
    if(paused)suspendPreview();else schedulePreview(true);
  };
  function select(n,force=false){
@@ -182,7 +192,7 @@
  new IntersectionObserver(([r])=>{
    inView=r.isIntersecting&&r.intersectionRatio>.26;resync();
  },{threshold:[0,.27,.6]}).observe(stage);
- motion.addEventListener('change',()=>{paused=!!prefersStill();updatePreview();resync()});
+ motion.addEventListener('change',()=>{waitingForTap=false;paused=!!prefersStill();updatePreview();resync()});
  let initialized=false;
  function stopHover(){
    if(!hoverPlaying)return;

@@ -8,7 +8,8 @@ const key='hongli.sound',level=.47,underFilm=.012,period=16,guard=.6;
 let enabled=true,opening=false,away=false,film=false,ready=false;
 let ac,bed,source,prepared,recording,retry=false,suspendTimer=0;
 let position=0,startedAt=0;
-try{enabled=localStorage.getItem(key)!=='off'}catch{}
+// A deliberate mute follows this visit, including refresh and the movie collection.
+try{enabled=sessionStorage.getItem(key)!=='off'}catch{}
 // Moving between the portfolio and collection opens a different document.
 // Store only a position and sound preference for the same tab, never listening history.
 function rememberPosition(){
@@ -30,7 +31,9 @@ function paint(){
   const audible=!!source&&active()&&ac?.state==='running';
   btn.hidden=false;
   btn.setAttribute('aria-pressed',String(audible));
-  btn.title=retry?'重新载入背景音乐':audible?'关闭背景音乐':'开启背景音乐';
+  btn.dataset.audioState=!enabled?'muted':retry?'error':audible?'playing':'waiting';
+  btn.title=!enabled?'开启背景音乐':retry?'重新载入背景音乐':audible?'关闭背景音乐':
+    ac?.state==='running'?'正在载入背景音乐':'轻触页面播放背景音乐';
 }
 function context(){
   if(!ac||ac.state==='closed'){
@@ -66,7 +69,10 @@ function prepare(){
     };
     script.onerror=()=>{script.remove();reject()};
     document.head.append(script);
-  }).then(bytes=>context().decodeAudioData(bytes)).then(buffer=>{
+  }).then(bytes=>new Promise((resolve,reject)=>{
+    // Some embedded WebViews still expose only the callback signature.
+    context().decodeAudioData(bytes,resolve,reject)?.then(resolve,reject);
+  })).then(buffer=>{
     if(buffer.duration<period+guard)throw Error('音乐片段不完整');
     recording=buffer;retry=false;
     return buffer;
@@ -101,7 +107,7 @@ function unlock(){
   clearTimeout(suspendTimer);
   try{
     const ctx=context();
-    if(ctx.state!=='running')ctx.resume().catch(paint);
+    if(ctx.state!=='running')ctx.resume()?.then(start,paint);
     if(!recording)prepare().then(start);
     else start();
   }catch{retry=true}
@@ -119,7 +125,7 @@ function refresh(){
 }
 function setEnabled(on){
   enabled=!!on;
-  try{localStorage.setItem(key,enabled?'on':'off')}catch{}
+  try{sessionStorage.setItem(key,enabled?'on':'off')}catch{}
   refresh();
 }
 // Only a full film with a soundtrack takes priority. Keep the music playhead
@@ -141,7 +147,7 @@ function gesture(e){
   if(!e.isTrusted||!active()||e.target.closest?.('#site-music,#op-replay,#opening'))return;
   if(ac?.state!=='running'||!source)unlock();
 }
-for(const type of ['pointerdown','touchend','keydown','click']){
+for(const type of ['pointerdown','pointerup','touchend','keydown','click']){
   document.addEventListener(type,gesture,{capture:true,passive:true});
 }
 document.addEventListener('hongli:opening-started',()=>{opening=true;refresh()});
@@ -149,13 +155,20 @@ document.addEventListener('hongli:opening-reveal',()=>{if(enabled&&!recording)pr
 document.addEventListener('hongli:opening-ended',()=>{opening=false;refresh()});
 document.addEventListener('DOMContentLoaded',()=>{ready=true;refresh()},{once:true});
 document.addEventListener('visibilitychange',refresh);
+// A foregrounded webview can have an interrupted context even without a reload.
+// Ask via the standard Web Audio API. If blocked, the next real tap can resume it.
+function recover(){
+  if(active()&&ac?.state!=='running')unlock();
+}
+document.addEventListener('WeixinJSBridgeReady',recover,{once:true});
+window.addEventListener('focus',recover);
 window.addEventListener('pagehide',()=>{
   rememberPosition();away=true;
   if(source){source.stop();source.disconnect();source=null}
   refresh();
 });
 window.addEventListener('pageshow',()=>{
-  if(away){restorePosition();away=false;refresh()}
+  if(away){restorePosition();away=false;refresh()}else recover()
 });
 paint();
 })();

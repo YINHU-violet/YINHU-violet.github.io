@@ -126,7 +126,10 @@ function notification(){
      const context=new Offline(2,127200,48000);
      attack.logo(context,context.destination,.12,.3);
      sfxReply(context,context.destination,.78);
-     return await context.startRendering();
+     return await new Promise((resolve,reject)=>{
+       context.oncomplete=e=>resolve(e.renderedBuffer);
+       context.startRendering()?.then(resolve,reject);
+     });
    })().catch(()=>null);
  }
  return print;
@@ -138,7 +141,9 @@ async function decode(ac){
     try{
       const buf=await data(type);
       if(ac.state==='closed')return;
-      stereo=await ac.decodeAudioData(buf.slice(0));
+      stereo=await new Promise((resolve,reject)=>{
+        ac.decodeAudioData(buf.slice(0),resolve,reject)?.then(resolve,reject);
+      });
       return stereo;
     }catch{}
   }

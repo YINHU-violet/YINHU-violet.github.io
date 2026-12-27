@@ -405,7 +405,15 @@
 .site-music{flex:none;display:grid;place-items:center;width:44px;height:44px;padding:0;color:#eeebff;opacity:.85;transition:color .22s,opacity .22s}
 .site-music svg{width:clamp(18px,1.36vw,24px);height:auto;filter:drop-shadow(0 1px 5px #09041080);transform:translateY(1px)}
 .site-music[aria-pressed=true] .silent,.site-music[aria-pressed=false] .waves,.site-music[hidden]{display:none}
-.site-music[aria-pressed=false]{opacity:.72}
+.site-music[data-audio-state=muted]{opacity:.72}
+.site-music .audio-wait,#opening .op-audio .audio-wait,
+.site-music[data-audio-state=waiting] .silent,#opening .op-audio[data-audio-state=waiting] .silent{display:none}
+.site-music[data-audio-state=waiting] .audio-wait,#opening .op-audio[data-audio-state=waiting] .audio-wait{display:block;fill:#c7adff}
+#opening .op-audio[data-audio-state=waiting] .audio-wait{fill:#c4e5ff}
+@media(prefers-reduced-motion:no-preference){
+ .site-music[data-audio-state=waiting] .audio-wait,#opening .op-audio[data-audio-state=waiting] .audio-wait{animation:audio-ready 1.6s ease-in-out infinite}
+ @keyframes audio-ready{0%,100%{opacity:.48}50%{opacity:1}}
+}
 .site-music:focus-visible{outline:1px solid var(--violet);outline-offset:-4px;border-radius:50%}
 @media(hover:hover){.site-music:hover{opacity:1;color:#c3acff}}
 @media(max-width:1050px){.identity{gap:0}.site-music{width:40px}}

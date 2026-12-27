@@ -19,14 +19,18 @@ if(auto){
 }
 function setSound(r){
  sound.hidden=r.unavailable;
- sound.setAttribute('aria-pressed',String(!r.muted&&!r.blocked));
+ const on=!!r.cue&&!r.muted&&r.ctx?.state==='running';
+ sound.setAttribute('aria-pressed',String(on));
+ sound.dataset.audioState=r.muted?'muted':on?'playing':'waiting';
+ sound.title=r.muted?'开启音效':on?'关闭音效':'轻触画面播放音效';
 }
 function close(focus=true){
  const r=run;
  if(!r)return;
  run=null;
  cancelAnimationFrame(r.frame);
- clearTimeout(r.watch);clearTimeout(r.checkAudio);
+ clearTimeout(r.watch);
+ if(r.ctx)r.ctx.removeEventListener('statechange',r.changed);
  r.cue?.volume(false);
  if(r.ctx)setTimeout(()=>{
    r.cue?.dispose();
@@ -41,10 +45,24 @@ function close(focus=true){
 function enable(r){
  if(!r||r!==run||r.unavailable||r.muted||document.hidden)return;
  try{
-   const ac=r.ctx||(r.ctx=window.HongLiMusic?.context()||new Context({latencyHint:'interactive'}));
+   if(!r.ctx||r.ctx.state==='closed'){
+     if(r.ctx)r.ctx.removeEventListener('statechange',r.changed);
+     r.ctx=window.HongLiMusic?.context()||new Context({latencyHint:'interactive'});
+     r.changed=()=>{
+       if(r!==run)return;
+       if(r.ctx.state==='running')join();
+       else{
+         // If a phone interrupts audio, discard stale scheduled cues. Resume at
+         // the current visual cut, even if the interruption outlasts a shot.
+         r.cue?.dispose();r.cue=null;
+         setSound(r);
+       }
+     };
+     r.ctx.addEventListener('statechange',r.changed);
+   }
+   const ac=r.ctx;
    function join(){
-     if(run!==r||document.hidden||r.muted||ac.state!=='running')return;
-     clearTimeout(r.checkAudio);
+     if(run!==r||document.hidden||r.hidden||r.muted||ac!==r.ctx||ac.state!=='running')return;
      if(!r.cue){
        const remaining=(r.zero-performance.now())/1000;
        const delay=Math.max(.01,remaining);
@@ -52,19 +70,11 @@ function enable(r){
        if(elapsed>=end)return;
        r.cue=HongLiSFX.play(ac,ac.currentTime+delay,elapsed);
      }
-     r.blocked=false;setSound(r);
-   }
-   function blocked(){
-     if(run!==r||r.muted||ac.state==='running')return;
-     r.blocked=true;setSound(r);
+     setSound(r);
    }
    if(ac.state==='running')join();
-   else{
-     clearTimeout(r.checkAudio);
-     r.checkAudio=setTimeout(blocked,180);
-     ac.resume().then(join).catch(blocked);
-   }
- }catch{r.unavailable=true;setSound(r)}
+   else ac.resume()?.then(join,()=>{if(run===r)setSound(r)});
+ }catch{if(r.ctx)setSound(r);else{r.unavailable=true;setSound(r)}}
 }
 function update(r,now){
  if(r!==run||document.hidden)return;
@@ -93,7 +103,7 @@ function start(){
  if(run||!window.createHongLiTitle||!layer.showModal)return;
  try{
    const art=createHongLiTitle(canvas,WORK,document.querySelector('.frame.current img'));
-   const r=run={art,frame:0,last:-1,time:0,blocked:false,muted:window.HongLiMusic?.enabled===false,unavailable:!Context||!window.HongLiSFX};
+   const r=run={art,frame:0,last:-1,time:0,muted:window.HongLiMusic?.enabled===false,unavailable:!Context||!window.HongLiSFX};
    controls.inert=false;
    layer.style.setProperty('--op-ui','1');
    document.body.style.setProperty('--op-gutter',Math.max(0,innerWidth-document.documentElement.clientWidth)+'px');
@@ -107,19 +117,28 @@ function start(){
  }catch(err){console.error('Opening',err);close(false)}
 }
 next.onclick=()=>close();
-canvas.addEventListener('click',()=>{
- const r=run;if(!r)return;
- if(r.time>=9.55)close();
- else if(!r.muted)enable(r);
-});
+// On mobile a touch may never produce a click. Resume inside the actual
+// gesture while leaving the speaker and SKIP buttons to handle their own taps.
+function resumeTitle(){
+ const r=run;
+ if(r&&!r.hidden&&!r.muted&&(!r.cue||r.ctx?.state!=='running'))enable(r);
+}
+for(const event of ['pointerdown','pointerup','touchend','click']){
+ canvas.addEventListener(event,e=>{
+   if(!run||!e.isTrusted)return;
+   if(e.type==='click'&&run.time>=9.55)close();
+   else resumeTitle();
+ },{passive:true});
+}
+window.addEventListener('focus',resumeTitle);
+document.addEventListener('WeixinJSBridgeReady',resumeTitle,{once:true});
 layer.addEventListener('cancel',e=>{e.preventDefault();close()});
 sound.onclick=()=>{
  const r=run;
  if(!r||r.unavailable)return;
- if(!r.cue||r.blocked){
-   r.muted=false;window.HongLiMusic?.setEnabled(true);enable(r);return;
- }
- r.muted=!r.muted;window.HongLiMusic?.setEnabled(!r.muted);r.cue.volume(!r.muted);
+ r.muted=!r.muted&&!!r.cue&&r.ctx?.state==='running';
+ window.HongLiMusic?.setEnabled(!r.muted);
+ r.cue?.volume(!r.muted);
  if(!r.muted)enable(r);
  setSound(r);
 };
@@ -135,10 +154,11 @@ document.addEventListener('visibilitychange',()=>{
  const r=run;if(!r)return;
  if(document.hidden){
    r.hidden=true;cancelAnimationFrame(r.frame);clearTimeout(r.watch);
-   if(r.cue)r.ctx.suspend().catch(()=>{});
+   r.cue?.dispose();r.cue=null;
+   if(r.ctx?.state==='running')r.ctx.suspend()?.catch(()=>{});
+   setSound(r);
  }else if(r.hidden){
    r.hidden=false;
-   if(r.cue&&r.muted)r.ctx.resume().catch(()=>{});
    play(r);
  }
 });
