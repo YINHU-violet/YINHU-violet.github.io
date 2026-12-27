@@ -1,0 +1,32 @@
+/* The last violet tiles reveal the portfolio behind this layer. */
+body:not([data-page]) .mast{visibility:hidden}
+body:has(#opening[open]) #home{width:calc(100% - var(--op-gutter,0px))}
+body:has(#opening[open]) .mast{right:var(--op-gutter,0px)}
+#opening{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;overflow:hidden;color:white;animation:none;outline:none;overscroll-behavior:none;isolation:isolate;user-select:none}
+#opening:not([open]){display:none}
+#opening::backdrop{background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+#opening canvas{width:100%;height:100%;position:absolute;inset:0;touch-action:pinch-zoom}
+#opening .op-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+#opening .op-controls{
+ position:absolute;z-index:1;right:max(5vw,env(safe-area-inset-right));left:max(5vw,env(safe-area-inset-left));
+ bottom:max(3.6svh,12px,env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;
+ color:#f5f1ff;opacity:var(--op-ui,1);pointer-events:none
+}
+#opening button,#op-replay{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;color:inherit}
+#opening button{min-width:44px;flex-shrink:0;opacity:.84;pointer-events:auto;transition:opacity .16s}
+#opening .op-audio{margin-left:-12px}
+#opening .op-audio svg{width:clamp(19px,1.44vw,25px);height:auto;filter:drop-shadow(0 1px 4px #0a002054)}
+#opening .op-next{margin-left:auto;font:600 clamp(12px,.9vw,16px)/1.25 var(--sans);letter-spacing:.19em;text-indent:.19em;text-shadow:0 1px 4px #11073366}
+#opening .op-audio[aria-pressed=true] .silent,#opening .op-audio[aria-pressed=false] .waves{display:none}
+#opening button:focus-visible{outline:1px solid currentColor;outline-offset:2px;opacity:1}
+#opening .op-controls[inert] button{pointer-events:none}
+#op-replay .icon{width:1.22em;height:1.22em}
+@media(hover:hover){#opening button:hover{color:white;opacity:1}#op-replay:hover{color:var(--violet)}}
+@media(max-width:560px){
+ #opening .op-controls{left:6.3vw;right:6.3vw;bottom:max(3.8svh,env(safe-area-inset-bottom))}
+ #opening .op-next{font-size:12px;letter-spacing:.15em}
+ #op-replay{gap:5px}
+ .site-footer:has(#op-replay){flex-wrap:wrap;gap:5px 16px}
+}
+@media(max-width:400px){.site-footer:has(#op-replay) .icon{display:none}}
+@media(max-height:460px){#opening .op-controls{bottom:max(2px,env(safe-area-inset-bottom))}}
