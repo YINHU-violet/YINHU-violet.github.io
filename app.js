@@ -295,7 +295,6 @@
     <span class="lab-caption"><span class="mini">0${i+1} / ${p.zh}</span><strong>${p.lab}</strong></span>
     <span class="open-round">${icon('ne')}</span></a>`).join('');
  const movieLink=$('[data-movies]');
- if(location.protocol==='https:'&&(location.hostname==='yinhu-violet.github.io'||location.port==='8794'))movieLink.href='/movies/';
  function onScroll(){
    if(!about.hidden){header.classList.toggle('scrolled',scrollY>35);return}
    if(home.hidden)return;
@@ -312,8 +311,8 @@
    location.hash=backTarget||homePath;
  }
  function routeTo({restore=false}={}){
-   if(/^#film-\d+$/.test(location.hash)&&(location.hostname==='yinhu-violet.github.io'||location.port==='8794')){
-     location.replace('/movies/'+location.hash);return;
+   if(/^#film-\d+$/.test(location.hash)){
+     location.replace(movieLink.href+location.hash);return;
    }
    const [kind,id,edition]=getPath().slice(1).split('/');
    const p=kind==='project'&&id==='vr'?WORK.vrVariants[edition==='coriolis'?'coriolis':'helm']:find(id);
